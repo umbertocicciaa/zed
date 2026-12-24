@@ -2816,6 +2816,33 @@ mod tests {
     }
 
     #[gpui::test]
+    async fn ctrl_s_is_forwarded_to_terminal_not_save(cx: &mut TestAppContext) {
+        let (project, _workspace, window_handle) = init_test_with_window(cx).await;
+        let (_pane, terminal, _terminal_view) =
+            add_display_only_terminal(&project, window_handle, true, false, cx);
+        let mut cx = VisualTestContext::from_window(window_handle.into(), cx);
+
+        for keymap_path in ["keymaps/default-linux.json", "keymaps/default-windows.json"] {
+            cx.update(|window, cx| {
+                cx.clear_key_bindings();
+                cx.bind_keys(
+                    settings::KeymapFile::load_asset_allow_partial_failure(keymap_path, cx)
+                        .unwrap(),
+                );
+                let _ = window.draw(cx);
+            });
+            cx.run_until_parked();
+
+            cx.simulate_keystrokes("ctrl-s");
+            assert_eq!(
+                terminal.update(&mut cx, |terminal, _| terminal.take_input_log()),
+                vec![vec![0x13]],
+                "ctrl-s in a focused terminal should send 0x13 to the PTY with {keymap_path}",
+            );
+        }
+    }
+
+    #[gpui::test]
     async fn altgr_character_input_is_not_swallowed_as_meta_sequence(cx: &mut TestAppContext) {
         let (project, _workspace, window_handle) = init_test_with_window(cx).await;
         cx.update(|cx| {
